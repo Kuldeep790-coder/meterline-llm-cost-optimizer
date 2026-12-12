@@ -1,0 +1,77 @@
+# Architecture
+
+## Stack choice
+
+**Next.js (App Router) + TypeScript + Tailwind CSS.**
+
+- One codebase for the landing page, calculator, API routes (LLM intake,
+  lead capture) and dynamic Open Graph images — all required by the brief.
+- Server components keep the landing page light (Lighthouse mobile
+  performance target ≥ 85); only the calculator is a client component.
+- TypeScript because the cost engine is money maths: typed inputs/outputs
+  catch unit mistakes (per-token vs per-1M) at compile time.
+- Tailwind for fast, consistent styling without a prebuilt dashboard
+  template (explicitly disallowed).
+
+## System diagram (Day 1 state, planned pieces marked)
+
+```mermaid
+flowchart LR
+  Visitor --> Landing["Landing page (server component)"]
+  Landing --> Form["Workload form (client component)"]
+  Form <--> LS[("localStorage")]
+  Form --> Engine["Deterministic cost engine (src/lib/cost.ts)"]
+  Catalog["Model catalog (src/lib/models.ts)"] --> Engine
+  Engine --> Summary["Current-spend summary"]
+  Form -.->|"Day 3: plain-English intake"| LLM["LLM via server route (schema-validated)"]
+  Summary -.->|"Day 4-5"| Leads[("Postgres/Supabase + Resend email")]
+  Summary -.->|"Day 5"| Share["Public report URL + OG image"]
+```
+
+## Data flow
+
+1. Visitor adds workload lines (provider/model, requests/month, average
+   input/output tokens, task type, quality requirement, repeated-prefix
+   share, batchable share).
+2. Form state persists to `localStorage` and is restored on reload.
+3. The cost engine multiplies requests × average tokens, prices input and
+   output separately per 1M tokens from the catalog, and sums lines.
+4. Day 2+: optimisation levers apply in a fixed order (downgrade →
+   caching → batch → routing → Meterline committed capacity) so savings
+   are never double-counted.
+5. Day 3+: plain-English descriptions go through a server route to an LLM
+   that returns schema-validated structured lines for user review. The
+   LLM never computes costs.
+
+## LLM cost/latency bounds (planned, Day 3)
+
+- Server-side only; key never reaches the client bundle.
+- Max input length, per-IP rate limit, hard daily spend cap ($5/day
+  ceiling per the brief; target far below).
+- Timeout with graceful fallback to the manual form; tool works with AI
+  turned off.
+
+## Scaling to 10,000 reports/day (planned)
+
+- Calculator is static + client-side: CDN-cached, effectively free.
+- Report storage is one small row per report; Postgres handles 10k
+  writes/day trivially. OG images generated on demand and CDN-cached.
+- The only variable cost is LLM intake; the daily cap bounds it, and
+  caching identical descriptions is a later optimisation.
+
+## Decisions (trade-offs)
+
+1. **Catalog in code, not a database.** Prices change monthly, not
+   hourly; a typed file with source URLs is reviewable in git history.
+   Trade-off: price updates need a deploy.
+2. **TODO prices shown as null, not guessed.** Groq prices could not be
+   verified from the official page on Day 1, so those lines are excluded
+   from totals with a visible warning. Trade-off: incomplete total beats
+   a fabricated number.
+3. **localStorage before accounts.** Brief says no login; persistence
+   across reloads is satisfied without storing visitor data server-side.
+4. **Deterministic engine, LLM only for intake.** Money maths must be
+   auditable and testable; an LLM would be neither.
+5. **One client component.** Keeps the rest of the page static for
+   performance/accessibility scores. Trade-off: form logic is one larger
+   file, split later if it grows.
