@@ -19,6 +19,7 @@ import {
   type TaskType,
   type WorkloadLine,
 } from "@/lib/cost";
+import { optimiseWorkload } from "@/lib/optimizer";
 import {
   getModelsForProvider,
   PROVIDERS,
@@ -64,7 +65,18 @@ function parseSavedLines(raw: string | null): WorkloadLine[] | null {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed as WorkloadLine[];
+      // Day 2 migration: Day 1 saved lines may reference retired Groq
+      // Llama models; map them to the current Groq replacements.
+      const migrated: Record<string, string> = {
+        "llama-groq/llama-3.3-70b-versatile": "groq/gpt-oss-120b",
+        "llama-groq/llama-4-scout": "groq/qwen3.8-27b",
+        "llama-groq/llama-3.1-8b-instant": "groq/gpt-oss-20b",
+      };
+      return (parsed as WorkloadLine[]).map((line) =>
+        migrated[line.modelId]
+          ? { ...line, provider: "groq" as ProviderId, modelId: migrated[line.modelId] }
+          : line,
+      );
     }
   } catch {
     // Corrupted storage should never break the calculator; use defaults.
@@ -103,6 +115,11 @@ export default function WorkloadCalculator() {
   }, [editedLines]);
 
   const summary = useMemo(() => calculateCostSummary(lines), [lines]);
+  const optimisation = useMemo(() => optimiseWorkload(lines), [lines]);
+  const maxLeverSaving = Math.max(
+    1,
+    ...optimisation.levers.map((lever) => lever.monthlySaving),
+  );
 
   function updateLine(id: string, patch: Partial<WorkloadLine>) {
     setLines((current) =>
@@ -362,11 +379,23 @@ export default function WorkloadCalculator() {
                       </>
                     ) : (
                       <span className="font-medium text-amber-800">
-                        Price not verified yet for this model — excluded from
-                        the total until Day 2 verification.
+                        Price not verified yet for this model — excluded from the total.
                       </span>
                     )}
                   </p>
+                  {optimisation.lines[index] &&
+                    optimisation.lines[index].optimisedMonthlyCost !== null && (
+                      <p className="w-full text-sm text-slate-700">
+                        Recommended:{" "}
+                        <strong className="text-slate-900">
+                          {optimisation.lines[index].recommendedModel?.name}
+                        </strong>{" "}
+                        → {formatUsd(optimisation.lines[index].optimisedMonthlyCost ?? 0)}
+                        /month (save{" "}
+                        {formatUsd(optimisation.lines[index].monthlySaving)}/month).{" "}
+                        {optimisation.lines[index].reason}
+                      </p>
+                    )}
                   <button
                     type="button"
                     onClick={() => removeLine(line.id)}
@@ -395,7 +424,7 @@ export default function WorkloadCalculator() {
         className="h-fit rounded-2xl border border-teal-900/10 bg-teal-950 p-6 text-white shadow-sm lg:sticky lg:top-6"
       >
         <h2 id="summary-heading" className="text-lg font-semibold">
-          Your current spend (Day 1 preview)
+          Your spend &amp; savings
         </h2>
         <div aria-live="polite">
           <p className="mt-4 text-4xl font-bold">
@@ -404,6 +433,63 @@ export default function WorkloadCalculator() {
           </p>
           <p className="mt-1 text-teal-100">
             {formatUsd(summary.totalAnnualCost)} per year at today&apos;s usage
+          </p>
+        </div>
+        <div className="mt-4 rounded-xl bg-white/10 p-4" aria-live="polite">
+          <p className="text-sm text-teal-200">Optimised spend</p>
+          <p className="text-3xl font-bold">
+            {formatUsd(optimisation.optimisedMonthlyCost)}
+            <span className="text-base font-normal text-teal-200"> / month</span>
+          </p>
+          <p className="mt-1 font-medium text-emerald-300">
+            Save {formatUsd(optimisation.monthlySaving)}/month ·{" "}
+            {formatUsd(optimisation.annualSaving)}/year
+          </p>
+          {optimisation.lowSavings ? (
+            <p className="mt-2 text-sm text-teal-100">
+              Honestly, under $50/month of savings is not worth a migration.
+              Your setup is already fairly efficient — join the price-drop
+              alert list instead (coming later this week).
+            </p>
+          ) : optimisation.monthlySaving > 1000 ? (
+            <p className="mt-2 text-sm text-teal-100">
+              Savings over $1,000/month: Meterline committed capacity is the
+              fastest way to capture them — book a call (coming later this
+              week).
+            </p>
+          ) : null}
+        </div>
+        <div className="mt-6">
+          <h3 className="text-sm font-semibold text-teal-100">
+            Where the savings come from
+          </h3>
+          <ul className="mt-3 space-y-3">
+            {optimisation.levers.map((lever) => (
+              <li key={lever.id}>
+                <div className="flex justify-between gap-4 text-sm">
+                  <span className="text-teal-200">{lever.label}</span>
+                  <span className="font-medium">
+                    {formatUsd(lever.monthlySaving)}/mo
+                  </span>
+                </div>
+                <div
+                  className="mt-1 h-2 rounded-full bg-white/15"
+                  role="img"
+                  aria-label={`${lever.label} saves ${formatUsd(lever.monthlySaving)} per month`}
+                >
+                  <div
+                    className="h-2 rounded-full bg-emerald-400"
+                    style={{
+                      width: `${Math.round((lever.monthlySaving / maxLeverSaving) * 100)}%`,
+                    }}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-xs text-teal-200">
+            Levers apply in order — downgrade, caching, batch, routing, then
+            Meterline 20% — so no saving is counted twice.
           </p>
         </div>
         <dl className="mt-6 space-y-3 text-sm">
@@ -431,10 +517,8 @@ export default function WorkloadCalculator() {
           </p>
         )}
         <p className="mt-6 border-t border-white/15 pt-4 text-sm text-teal-100">
-          This Day 1 preview shows current spend only. The full report —
-          cheaper models, prompt caching, batch pricing, routing and
-          Meterline committed capacity — lands over the next days of the
-          build.
+          Day 2: full savings engine is live. Plain-English intake, shareable
+          report URL and email capture land over the next days of the build.
         </p>
       </aside>
     </div>
