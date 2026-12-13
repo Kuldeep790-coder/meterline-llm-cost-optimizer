@@ -66,18 +66,41 @@ DeepSeek lists only two API models, so mid/small share one model in
 different modes — placeholder tiering to revisit Day 2. Day 2 should
 model an assumed peak share instead of silently using off-peak.
 
-## Llama via Groq — https://groq.com/pricing — TODO
+## Open-weight via Groq — verified 2026-12-13 on official GroqDocs
 
-| Model | Tier | Input | Output | Cached input | Batch |
-|---|---|---|---|---|---|
-| Llama 3.3 70B Versatile | flagship | TODO | TODO | TODO | 50% off (Batch API docs) |
-| Llama 4 Scout 17B | mid | TODO | TODO | TODO | 50% off |
-| Llama 3.1 8B Instant | small | TODO | TODO | TODO | 50% off |
+Day 1 listed Llama models on Groq with TODO prices. On Day 2 the Groq
+changelog (https://console.groq.com/docs/changelog) confirmed those
+entries are retired for free/Developer tiers: Llama 3.1 8B Instant and
+Llama 3.3 70B Versatile shut down 2026-08-16, Llama 4 Scout shut down
+2026-07-17. They were replaced with the current hosted open-weight
+lineup below, priced from each model's official GroqDocs page.
 
-**Status:** the official Groq pricing page did not expose per-token
-prices to our fetch on 2026-12-12, and secondary sources conflict
-(including on whether Llama 3.1 8B Instant is retired). Per the honesty
-rule, prices are `null` in code and excluded from totals with a UI
-warning. **Day 2 task:** open the official page manually, record prices
-+ checked date here and in `src/lib/models.ts`, confirm model
-availability.
+| Model | Tier | Input | Output | Cached input | Batch | Source |
+|---|---|---|---|---|---|---|
+| GPT-OSS 120B (`openai/gpt-oss-120b`) | flagship | $0.33 | $0.71 | $0.17 | 50% off | https://console.groq.com/docs/model/openai/gpt-oss-120b |
+| Qwen3.8-27B (`qwen/qwen3.8-27b`) | mid | $0.80 | $4.00 | not published | not listed | https://console.groq.com/docs/model/qwen/qwen3.8-27b |
+| GPT-OSS 20B (`openai/gpt-oss-20b`) | small | $0.17 | $0.36 | $0.09 | 50% off | https://console.groq.com/docs/model/openai/gpt-oss-20b |
+
+Notes: Groq prompt caching is a 50% discount on cached input tokens,
+supported on both GPT-OSS models (https://console.groq.com/docs/prompt-caching).
+Groq Batch API is 50% off and explicitly does **not stack** with
+prompt-caching discounts (https://console.groq.com/docs/batch) — the
+savings engine therefore applies caching only to the non-batchable
+share. Qwen3.8-27B appears on neither the caching nor the batch
+supported-model list, so both stay `null` in code. Its output price is
+higher than GPT-OSS 120B's; "mid" is a quality/size tier, not a price
+ranking (see MODEL_TIERS.md).
+
+## Savings-engine assumptions (Day 2)
+
+- DeepSeek catalog prices are off-peak (peak = 2x). The engine assumes
+  20% of traffic lands in peak windows → effective 1.2x multiplier.
+- Claude Haiku 5.5 lines with average input over 100,000 tokens are
+  priced at the published 5x long-prompt rate.
+- Cache-write fees and Gemini cache-storage-per-hour are treated as
+  amortised/ignored, so the caching lever is an upper bound.
+- Routing assumes 60% of synchronous chat/classification/summarisation/
+  RAG traffic is "easy", 30% for code generation, 0% for agentic or
+  frontier-locked lines.
+- Meterline committed capacity is a flat 20% off the remaining cost,
+  per the assignment brief.

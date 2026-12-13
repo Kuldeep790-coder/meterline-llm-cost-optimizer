@@ -13,7 +13,7 @@
 - Tailwind for fast, consistent styling without a prebuilt dashboard
   template (explicitly disallowed).
 
-## System diagram (Day 1 state, planned pieces marked)
+## System diagram (Day 2 state, planned pieces marked)
 
 ```mermaid
 flowchart LR
@@ -36,7 +36,7 @@ flowchart LR
 2. Form state persists to `localStorage` and is restored on reload.
 3. The cost engine multiplies requests × average tokens, prices input and
    output separately per 1M tokens from the catalog, and sums lines.
-4. Day 2+: optimisation levers apply in a fixed order (downgrade →
+4. Optimisation levers (`src/lib/optimizer.ts`, Day 2) apply in a fixed order (downgrade →
    caching → batch → routing → Meterline committed capacity) so savings
    are never double-counted.
 5. Day 3+: plain-English descriptions go through a server route to an LLM
@@ -64,10 +64,12 @@ flowchart LR
 1. **Catalog in code, not a database.** Prices change monthly, not
    hourly; a typed file with source URLs is reviewable in git history.
    Trade-off: price updates need a deploy.
-2. **TODO prices shown as null, not guessed.** Groq prices could not be
-   verified from the official page on Day 1, so those lines are excluded
-   from totals with a visible warning. Trade-off: incomplete total beats
-   a fabricated number.
+2. **Unverified prices shown as null, not guessed.** On Day 1 Groq
+   prices could not be verified, so those lines were excluded from
+   totals with a visible warning. Day 2 verified the current Groq
+   lineup on official GroqDocs pages (the Day 1 Llama entries were
+   retired) and filled them in. Trade-off kept: an incomplete total
+   beats a fabricated number.
 3. **localStorage before accounts.** Brief says no login; persistence
    across reloads is satisfied without storing visitor data server-side.
 4. **Deterministic engine, LLM only for intake.** Money maths must be

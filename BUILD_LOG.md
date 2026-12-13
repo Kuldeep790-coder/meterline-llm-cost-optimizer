@@ -34,3 +34,39 @@ levers (downgrade, caching, batch, routing, Meterline 20% committed
 capacity) in a fixed non-double-counting order with tests, and start
 MODEL_TIERS.md benchmark backing. Also begin customer-conversation
 outreach (3 real conversations required).
+
+## Day 2 — 2026-12-13
+
+**Hours worked:** 1 (placeholder — replace with real hours)
+
+**Shipped today:** Verified current Groq open-weight models on official
+GroqDocs pages and replaced the retired Day 1 Llama entries with
+GPT-OSS 120B ($0.33/$0.71, cached $0.17), Qwen3.8-27B ($0.80/$4.00) and
+GPT-OSS 20B ($0.17/$0.36, cached $0.09), all batch/caching rules noted.
+Built the deterministic savings engine (`src/lib/optimizer.ts`): model
+downgrade to the cheapest model meeting the task quality floor, prompt
+caching on the non-batchable share, batch pricing, routing of an
+assumed easy share to the cheapest small model, and Meterline flat 20%
+committed capacity — applied in that fixed order so savings are never
+double-counted. UI now shows current vs optimised monthly/annual spend,
+a per-lever savings breakdown, per-line recommendations with reasons,
+and an honest under-$50/month low-savings message. MODEL_TIERS.md now
+has per-task quality floors with benchmark/leaderboard sources. Tests
+grew from 11 to 25, including a no-double-counting proof.
+
+**Learned:** Groq retired its Llama lineup for free/Developer tiers in
+mid-2026, and its batch discount explicitly does not stack with prompt
+caching — exactly the kind of interaction that makes naive
+"add up all the savings" maths wrong. Fixed-order lever application on
+a running cost, with caching excluded from batchable traffic, keeps
+the total honest and testable.
+
+**Stuck on:** Qwen3.8-27B has no published cached-input or batch price
+and its output price exceeds the Groq flagship's, so tier-by-quality
+and tier-by-price disagree; documented as a judgement call instead of
+forcing the numbers to fit. Customer conversations still not started —
+contacts not yet supplied.
+
+**Tomorrow:** Day 3 — plain-English LLM intake with schema validation
+and manual-form fallback, top-3 model comparison per line, and start
+customer-conversation outreach.
