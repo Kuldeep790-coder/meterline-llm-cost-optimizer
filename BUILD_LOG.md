@@ -2,7 +2,7 @@
 
 ## Day 1 — 2026-12-12
 
-**Hours worked:** 1
+**Hours worked:** 4
 
 **Shipped today:** Named the tool TokenTrim by Meterline. Scaffolded
 Next.js + TypeScript + Tailwind app with an accessible landing page,
@@ -37,7 +37,7 @@ outreach (3 real conversations required).
 
 ## Day 2 — 2026-12-13
 
-**Hours worked:** 1 (placeholder — replace with real hours)
+**Hours worked:** 2
 
 **Shipped today:** Verified current Groq open-weight models on official
 GroqDocs pages and replaced the retired Day 1 Llama entries with
