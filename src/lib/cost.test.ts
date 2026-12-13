@@ -47,14 +47,19 @@ describe("calculateLineCost", () => {
     expect(result.monthlyCost).toBe(0);
   });
 
-  it("returns null cost for a model whose price is not verified yet", () => {
+  it("returns null cost for an unknown/unpriced model", () => {
     const result = calculateLineCost(
-      makeLine({
-        provider: "llama-groq",
-        modelId: "llama-groq/llama-3.3-70b-versatile",
-      }),
+      makeLine({ provider: "groq", modelId: "groq/does-not-exist" }),
     );
     expect(result.monthlyCost).toBeNull();
+  });
+
+  it("prices Groq GPT-OSS models verified on Day 2", () => {
+    const result = calculateLineCost(
+      makeLine({ provider: "groq", modelId: "groq/gpt-oss-120b" }),
+    );
+    // 100M input x $0.33 + 50M output x $0.71 = $33 + $35.50
+    expect(result.monthlyCost).toBeCloseTo(68.5);
   });
 });
 
@@ -82,8 +87,8 @@ describe("calculateCostSummary", () => {
       makeLine({ id: "a" }),
       makeLine({
         id: "b",
-        provider: "llama-groq",
-        modelId: "llama-groq/llama-3.1-8b-instant",
+        provider: "groq",
+        modelId: "groq/does-not-exist",
       }),
     ]);
     expect(summary.hasUnpricedLines).toBe(true);
@@ -127,7 +132,7 @@ describe("model catalog", () => {
   it("never shows a price without a source URL and checked date", () => {
     for (const model of MODEL_CATALOG) {
       expect(model.pricingSourceUrl).toMatch(/^https:\/\//);
-      expect(model.pricingCheckedDate).toBe("2026-12-12");
+      expect(["2026-12-12", "2026-12-13"]).toContain(model.pricingCheckedDate);
       if (model.pricingStatus === "todo") {
         expect(model.inputPricePer1M).toBeNull();
         expect(model.outputPricePer1M).toBeNull();

@@ -16,7 +16,7 @@ export type ProviderId =
   | "google"
   | "mistral"
   | "deepseek"
-  | "llama-groq";
+  | "groq";
 
 export type ModelTier = "flagship" | "mid" | "small";
 
@@ -51,7 +51,9 @@ const ANTHROPIC_SOURCE = "https://platform.claude.com/docs/en/about-claude/prici
 const GOOGLE_SOURCE = "https://ai.google.dev/gemini-api/docs/pricing";
 const MISTRAL_SOURCE = "https://docs.mistral.ai/inference/pricing";
 const DEEPSEEK_SOURCE = "https://api-docs.deepseek.com/quick_start/pricing";
-const GROQ_SOURCE = "https://groq.com/pricing";
+const GROQ_120B_SOURCE = "https://console.groq.com/docs/model/openai/gpt-oss-120b";
+const GROQ_QWEN_SOURCE = "https://console.groq.com/docs/model/qwen/qwen3.8-27b";
+const GROQ_20B_SOURCE = "https://console.groq.com/docs/model/openai/gpt-oss-20b";
 
 export const MODEL_CATALOG: ModelInfo[] = [
   // ---- OpenAI -----------------------------------------------------------
@@ -301,58 +303,61 @@ export const MODEL_CATALOG: ModelInfo[] = [
     notes: "Same model/price as thinking mode; non-thinking typically emits fewer output tokens.",
   },
 
-  // ---- Llama via Groq (open-weight, hosted) -----------------------------
-  // TODO Day 2: Groq's pricing page did not expose per-token prices to our
-  // fetch on 2026-12-12, and secondary sources disagree. Prices are left
-  // null on purpose rather than copied from a blog. Verify manually at
-  // https://groq.com/pricing and fill in before submission.
+  // ---- Open-weight models via Groq --------------------------------------
+  // Day 2 (2026-12-13): Groq retired the Day 1 Llama entries for
+  // free/Developer tiers (Llama 3.1 8B + 3.3 70B shut down 2026-08-16,
+  // Llama 4 Scout 2026-07-17; see Groq changelog). Replaced with the
+  // current hosted open-weight lineup, verified on official GroqDocs
+  // model pages. Batch = 50% off per Groq Batch API docs and does NOT
+  // stack with prompt-caching discounts. Qwen3.8-27B is not listed as
+  // batch- or caching-supported, so those fields stay null.
   {
-    id: "llama-groq/llama-3.3-70b-versatile",
-    provider: "llama-groq",
-    providerLabel: "Llama via Groq",
-    name: "Llama 3.3 70B Versatile (Groq)",
-    apiModelId: "llama-3.3-70b-versatile",
+    id: "groq/gpt-oss-120b",
+    provider: "groq",
+    providerLabel: "Open-weight via Groq",
+    name: "GPT-OSS 120B (Groq)",
+    apiModelId: "openai/gpt-oss-120b",
     tier: "flagship",
-    inputPricePer1M: null,
-    outputPricePer1M: null,
-    cachedInputPricePer1M: null,
+    inputPricePer1M: 0.33,
+    outputPricePer1M: 0.71,
+    cachedInputPricePer1M: 0.17,
     batchDiscount: 0.5,
-    pricingStatus: "todo",
-    pricingSourceUrl: GROQ_SOURCE,
-    pricingCheckedDate: CHECKED,
-    notes: "TODO Day 2: verify price on official Groq pricing page. Batch discount 50% per Groq Batch API docs.",
+    pricingStatus: "verified",
+    pricingSourceUrl: GROQ_120B_SOURCE,
+    pricingCheckedDate: "2026-12-13",
+    notes: "Open-weight flagship on Groq. Cached input is ~50% off; batch 50% off, not stackable with caching.",
   },
   {
-    id: "llama-groq/llama-4-scout",
-    provider: "llama-groq",
-    providerLabel: "Llama via Groq",
-    name: "Llama 4 Scout 17B (Groq)",
-    apiModelId: "meta-llama/llama-4-scout-17b-16e-instruct",
+    id: "groq/qwen3.8-27b",
+    provider: "groq",
+    providerLabel: "Open-weight via Groq",
+    name: "Qwen3.8-27B (Groq)",
+    apiModelId: "qwen/qwen3.8-27b",
     tier: "mid",
-    inputPricePer1M: null,
-    outputPricePer1M: null,
+    inputPricePer1M: 0.8,
+    outputPricePer1M: 4.0,
     cachedInputPricePer1M: null,
-    batchDiscount: 0.5,
-    pricingStatus: "todo",
-    pricingSourceUrl: GROQ_SOURCE,
-    pricingCheckedDate: CHECKED,
-    notes: "TODO Day 2: verify availability + price on official Groq pricing page.",
+    batchDiscount: null,
+    pricingStatus: "verified",
+    pricingSourceUrl: GROQ_QWEN_SOURCE,
+    pricingCheckedDate: "2026-12-13",
+    notes: "Mid by size/positioning, but output price is higher than GPT-OSS 120B; tier is quality, not price order. No cached/batch price published.",
   },
   {
-    id: "llama-groq/llama-3.1-8b-instant",
-    provider: "llama-groq",
-    providerLabel: "Llama via Groq",
-    name: "Llama 3.1 8B Instant (Groq)",
-    apiModelId: "llama-3.1-8b-instant",
+    id: "groq/gpt-oss-20b",
+    provider: "groq",
+    providerLabel: "Open-weight via Groq",
+    name: "GPT-OSS 20B (Groq)",
+    apiModelId: "openai/gpt-oss-20b",
     tier: "small",
-    inputPricePer1M: null,
-    outputPricePer1M: null,
-    cachedInputPricePer1M: null,
+    inputPricePer1M: 0.17,
+    outputPricePer1M: 0.36,
+    cachedInputPricePer1M: 0.09,
     batchDiscount: 0.5,
-    pricingStatus: "todo",
-    pricingSourceUrl: GROQ_SOURCE,
-    pricingCheckedDate: CHECKED,
-    notes: "TODO Day 2: verify availability (some sources claim retirement) + price on official Groq pricing page.",
+    pricingStatus: "verified",
+    pricingSourceUrl: GROQ_20B_SOURCE,
+    pricingCheckedDate: "2026-12-13",
+    notes: "Open-weight small model on Groq. Cached input ~50% off; batch 50% off, not stackable with caching.",
   },
 ];
 
@@ -362,7 +367,7 @@ export const PROVIDERS: { id: ProviderId; label: string }[] = [
   { id: "google", label: "Google Gemini" },
   { id: "mistral", label: "Mistral" },
   { id: "deepseek", label: "DeepSeek" },
-  { id: "llama-groq", label: "Llama via Groq" },
+  { id: "groq", label: "Open-weight via Groq" },
 ];
 
 export function getModelById(id: string): ModelInfo | undefined {
