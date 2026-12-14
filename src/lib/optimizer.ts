@@ -363,3 +363,58 @@ export function optimiseWorkload(lines: WorkloadLine[]): OptimisationSummary {
     lowSavings: monthlySaving < 50,
   };
 }
+
+export interface ModelOption {
+  model: ModelInfo;
+  monthlyCost: number;
+  isCurrent: boolean;
+  meetsQualityFloor: boolean;
+  /** One-line trade-off vs the current model. */
+  tradeoff: string;
+}
+
+/**
+ * Top-3 model comparison for a line (Day 3): the current model plus the
+ * cheapest alternatives that meet the quality floor, sorted by monthly
+ * cost. Deterministic, like everything else in this file.
+ */
+export function topModelOptions(line: WorkloadLine, limit = 3): ModelOption[] {
+  const floor = TIER_RANK[minimumTier(line.taskType, line.quality)];
+  const current = getModelById(line.modelId);
+  const options: ModelOption[] = [];
+  for (const model of MODEL_CATALOG) {
+    const cost = modelMonthlyCost(model, line);
+    if (cost === null) continue;
+    const meets = TIER_RANK[model.tier] >= floor;
+    if (!meets && model.id !== line.modelId) continue;
+    options.push({
+      model,
+      monthlyCost: cost,
+      isCurrent: model.id === line.modelId,
+      meetsQualityFloor: meets,
+      tradeoff: "",
+    });
+  }
+  options.sort((a, b) => a.monthlyCost - b.monthlyCost);
+  const currentCost = current ? modelMonthlyCost(current, line) : null;
+  const picked = options.slice(0, limit);
+  // Always show the current model, even if it is not in the cheapest 3.
+  const currentOption = options.find((o) => o.isCurrent);
+  if (currentOption && !picked.some((o) => o.isCurrent)) {
+    picked[picked.length - 1] = currentOption;
+    picked.sort((a, b) => a.monthlyCost - b.monthlyCost);
+  }
+  for (const option of picked) {
+    if (option.isCurrent) {
+      option.tradeoff = "Your current model — the baseline everything else is compared against.";
+    } else if (!option.meetsQualityFloor) {
+      option.tradeoff = `${option.model.tier}-tier: below your quality floor, shown only for price context.`;
+    } else if (currentCost !== null && option.monthlyCost < currentCost) {
+      const pct = Math.round((1 - option.monthlyCost / currentCost) * 100);
+      option.tradeoff = `${option.model.tier}-tier, meets your quality floor, about ${pct}% cheaper than current before caching/batch.`;
+    } else {
+      option.tradeoff = `${option.model.tier}-tier, meets your quality floor but costs more than current at this volume.`;
+    }
+  }
+  return picked;
+}
