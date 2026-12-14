@@ -19,7 +19,8 @@ import {
   type TaskType,
   type WorkloadLine,
 } from "@/lib/cost";
-import { optimiseWorkload } from "@/lib/optimizer";
+import { optimiseWorkload, topModelOptions } from "@/lib/optimizer";
+import type { IntakeField, IntakeLine } from "@/lib/intake";
 import {
   getModelsForProvider,
   PROVIDERS,
@@ -116,6 +117,69 @@ export default function WorkloadCalculator() {
 
   const summary = useMemo(() => calculateCostSummary(lines), [lines]);
   const optimisation = useMemo(() => optimiseWorkload(lines), [lines]);
+  // Day 3 plain-English intake: extracted lines wait in `pendingIntake`
+  // for review/editing BEFORE they replace the form (and before any cost
+  // is calculated from them). Inferred fields stay marked after applying.
+  const [intakeText, setIntakeText] = useState("");
+  const [intakeStatus, setIntakeStatus] = useState<string | null>(null);
+  const [intakeBusy, setIntakeBusy] = useState(false);
+  const [pendingIntake, setPendingIntake] = useState<IntakeLine[] | null>(null);
+  const [inferredByLine, setInferredByLine] = useState<
+    Record<string, IntakeField[]>
+  >({});
+
+  async function runIntake() {
+    setIntakeBusy(true);
+    setIntakeStatus(null);
+    setPendingIntake(null);
+    try {
+      const response = await fetch("/api/intake", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: intakeText }),
+      });
+      const data: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        const message =
+          typeof data === "object" && data !== null && "error" in data
+            ? String((data as { error: unknown }).error)
+            : "AI intake failed. Please fill the form manually below.";
+        setIntakeStatus(message);
+        return;
+      }
+      const extracted = (data as { lines: IntakeLine[] }).lines;
+      setPendingIntake(extracted);
+      setIntakeStatus(
+        "AI extracted the workload below. Review it — fields marked inferred were guessed — then apply it to the form.",
+      );
+    } catch {
+      setIntakeStatus(
+        "AI intake could not be reached. Please fill the form manually below — everything else works without AI.",
+      );
+    } finally {
+      setIntakeBusy(false);
+    }
+  }
+
+  function applyIntake() {
+    if (!pendingIntake) return;
+    const applied = pendingIntake.map((line) => {
+      const { inferredFields, ...rest } = line;
+      void inferredFields;
+      return { ...rest, id: crypto.randomUUID() };
+    });
+    const marks: Record<string, IntakeField[]> = {};
+    applied.forEach((line, i) => {
+      marks[line.id] = pendingIntake[i].inferredFields;
+    });
+    setInferredByLine(marks);
+    setEditedLines(applied);
+    setPendingIntake(null);
+    setIntakeStatus(
+      "Applied to the form below. Inferred fields are marked — please check them before trusting the savings.",
+    );
+  }
+
   const maxLeverSaving = Math.max(
     1,
     ...optimisation.levers.map((lever) => lever.monthlySaving),
@@ -125,6 +189,21 @@ export default function WorkloadCalculator() {
     setLines((current) =>
       current.map((line) => (line.id === id ? { ...line, ...patch } : line)),
     );
+    // Editing a field means the user has reviewed it: drop its inferred mark.
+    setInferredByLine((current) => {
+      const marks = current[id];
+      if (!marks) return current;
+      const edited = Object.keys(patch) as IntakeField[];
+      return { ...current, [id]: marks.filter((f) => !edited.includes(f)) };
+    });
+  }
+
+  function inferredBadge(lineId: string, field: IntakeField) {
+    return inferredByLine[lineId]?.includes(field) ? (
+      <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
+        inferred — please check
+      </span>
+    ) : null;
   }
 
   function changeProvider(id: string, provider: ProviderId) {
@@ -148,6 +227,83 @@ export default function WorkloadCalculator() {
           Add one line per model you use today. Your inputs are saved in this
           browser only, so a reload will not lose them.
         </p>
+
+        <div className="mt-6 rounded-2xl border border-teal-800/20 bg-teal-50 p-5">
+          <label className={labelClass} htmlFor="intake-text">
+            Or describe it in plain English (AI intake)
+          </label>
+          <textarea
+            id="intake-text"
+            className={`${inputClass} mt-2`}
+            rows={3}
+            maxLength={2000}
+            placeholder="e.g. We run a support bot on a GPT-4-class model, about 40k chats a month with a long system prompt, and a nightly job that tags 200k tickets."
+            value={intakeText}
+            onChange={(event) => setIntakeText(event.target.value)}
+          />
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={runIntake}
+              disabled={intakeBusy || intakeText.trim().length < 10}
+              className="rounded-lg bg-teal-800 px-4 py-2 font-medium text-white hover:bg-teal-900 focus:outline-none focus:ring-2 focus:ring-teal-700/50 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {intakeBusy ? "Reading your description…" : "Fill the form with AI"}
+            </button>
+            <p className="text-sm text-slate-600">
+              AI only extracts the numbers — all cost maths is deterministic
+              code. If AI is unavailable, the manual form below still works.
+            </p>
+          </div>
+          {intakeStatus && (
+            <p className="mt-3 text-sm font-medium text-slate-800" aria-live="polite">
+              {intakeStatus}
+            </p>
+          )}
+          {pendingIntake && (
+            <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
+              <h3 className="font-semibold text-slate-900">
+                Review extracted workload before applying
+              </h3>
+              <ul className="mt-2 space-y-2 text-sm text-slate-700">
+                {pendingIntake.map((line, i) => (
+                  <li key={i}>
+                    <strong className="text-slate-900">
+                      {line.modelId}
+                    </strong>{" "}
+                    · {line.taskType.replace(/-/g, " ")} ·{" "}
+                    {formatCompactNumber(line.requestsPerMonth)} requests/mo ·{" "}
+                    {formatCompactNumber(line.avgInputTokens)} in /{" "}
+                    {formatCompactNumber(line.avgOutputTokens)} out tokens ·{" "}
+                    {line.repeatedPrefixShare}% repeated prefix ·{" "}
+                    {line.batchableShare}% batchable
+                    {line.inferredFields.length > 0 && (
+                      <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
+                        inferred: {line.inferredFields.join(", ")}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-3 flex gap-3">
+                <button
+                  type="button"
+                  onClick={applyIntake}
+                  className="rounded-lg bg-teal-800 px-4 py-2 font-medium text-white hover:bg-teal-900 focus:outline-none focus:ring-2 focus:ring-teal-700/50 focus:ring-offset-2"
+                >
+                  Apply to form
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPendingIntake(null)}
+                  className="rounded-lg border border-slate-300 px-4 py-2 font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-teal-700/40"
+                >
+                  Discard, I will fill manually
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
 
         <div className="mt-6 space-y-6">
           {lines.map((line, index) => {
@@ -186,6 +342,7 @@ export default function WorkloadCalculator() {
                   <div>
                     <label className={labelClass} htmlFor={`${line.id}-model`}>
                       Current model
+                    {inferredBadge(line.id, "modelId")}
                     </label>
                     <select
                       id={`${line.id}-model`}
@@ -209,6 +366,7 @@ export default function WorkloadCalculator() {
                   <div>
                     <label className={labelClass} htmlFor={`${line.id}-requests`}>
                       Requests per month
+                    {inferredBadge(line.id, "requestsPerMonth")}
                     </label>
                     <input
                       id={`${line.id}-requests`}
@@ -252,6 +410,7 @@ export default function WorkloadCalculator() {
                   <div>
                     <label className={labelClass} htmlFor={`${line.id}-input-tokens`}>
                       Average input tokens per request
+                    {inferredBadge(line.id, "avgInputTokens")}
                     </label>
                     <input
                       id={`${line.id}-input-tokens`}
@@ -273,6 +432,7 @@ export default function WorkloadCalculator() {
                   <div>
                     <label className={labelClass} htmlFor={`${line.id}-output-tokens`}>
                       Average output tokens per request
+                    {inferredBadge(line.id, "avgOutputTokens")}
                     </label>
                     <input
                       id={`${line.id}-output-tokens`}
@@ -396,6 +556,33 @@ export default function WorkloadCalculator() {
                         {optimisation.lines[index].reason}
                       </p>
                     )}
+                  <div className="w-full">
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      Top 3 model options for this line
+                    </h3>
+                    <ul className="mt-2 space-y-2">
+                      {topModelOptions(line).map((option) => (
+                        <li
+                          key={option.model.id}
+                          className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700"
+                        >
+                          <span className="font-semibold text-slate-900">
+                            {option.model.name}
+                          </span>{" "}
+                          ({option.model.providerLabel}, {option.model.tier} tier)
+                          {option.isCurrent && (
+                            <span className="ml-2 rounded-full bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-800">
+                              current
+                            </span>
+                          )}{" "}
+                          — <strong>{formatUsd(option.monthlyCost)}/month</strong>{" "}
+                          at ${option.model.inputPricePer1M}/$
+                          {option.model.outputPricePer1M} per 1M tokens.{" "}
+                          {option.tradeoff}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                   <button
                     type="button"
                     onClick={() => removeLine(line.id)}
@@ -517,8 +704,9 @@ export default function WorkloadCalculator() {
           </p>
         )}
         <p className="mt-6 border-t border-white/15 pt-4 text-sm text-teal-100">
-          Day 2: full savings engine is live. Plain-English intake, shareable
-          report URL and email capture land over the next days of the build.
+          Day 3: savings engine + plain-English AI intake + top-3 model
+          comparison are live. Shareable report URL and email capture land
+          over the next days of the build.
         </p>
       </aside>
     </div>
