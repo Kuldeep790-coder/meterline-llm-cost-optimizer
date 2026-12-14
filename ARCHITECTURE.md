@@ -13,7 +13,7 @@
 - Tailwind for fast, consistent styling without a prebuilt dashboard
   template (explicitly disallowed).
 
-## System diagram (Day 2 state, planned pieces marked)
+## System diagram (Day 3 state, planned pieces marked)
 
 ```mermaid
 flowchart LR
@@ -23,7 +23,7 @@ flowchart LR
   Form --> Engine["Deterministic cost engine (src/lib/cost.ts)"]
   Catalog["Model catalog (src/lib/models.ts)"] --> Engine
   Engine --> Summary["Current-spend summary"]
-  Form -.->|"Day 3: plain-English intake"| LLM["LLM via server route (schema-validated)"]
+  Form -->|"plain-English intake"| LLM["LLM via server route (schema-validated, Day 3)"]
   Summary -.->|"Day 4-5"| Leads[("Postgres/Supabase + Resend email")]
   Summary -.->|"Day 5"| Share["Public report URL + OG image"]
 ```
@@ -39,17 +39,24 @@ flowchart LR
 4. Optimisation levers (`src/lib/optimizer.ts`, Day 2) apply in a fixed order (downgrade →
    caching → batch → routing → Meterline committed capacity) so savings
    are never double-counted.
-5. Day 3+: plain-English descriptions go through a server route to an LLM
-   that returns schema-validated structured lines for user review. The
-   LLM never computes costs.
+5. Plain-English descriptions (Day 3) go through `POST /api/intake` to
+   an LLM that returns structured lines; `src/lib/intake.ts` validates
+   them against a strict schema, the user reviews inferred fields, and
+   only then do they enter the form. The LLM never computes costs.
+6. Top-3 model comparison per line is deterministic (`topModelOptions`
+   in `src/lib/optimizer.ts`): current model plus cheapest alternatives
+   meeting the quality floor.
 
-## LLM cost/latency bounds (planned, Day 3)
+## LLM cost/latency bounds (shipped Day 3)
 
-- Server-side only; key never reaches the client bundle.
-- Max input length, per-IP rate limit, hard daily spend cap ($5/day
-  ceiling per the brief; target far below).
-- Timeout with graceful fallback to the manual form; tool works with AI
-  turned off.
+- Server-side only (`LLM_API_KEY` env); key never reaches the client.
+- Max 2,000 input chars, 10 calls/IP/hour, hard daily spend cap:
+  $0.02 reserved per call against `LLM_DAILY_SPEND_CAP_USD` (default
+  and maximum 5), so <=250 calls/day and never >$5/day on the key.
+- 10s timeout, temperature 0, 800 max output tokens, JSON-object mode.
+- Every failure (including no key configured) returns a clear error
+  and the manual form remains fully usable. Counters are in-memory per
+  instance; shared store is the scale upgrade path.
 
 ## Scaling to 10,000 reports/day (planned)
 

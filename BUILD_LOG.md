@@ -70,3 +70,40 @@ contacts not yet supplied.
 **Tomorrow:** Day 3 — plain-English LLM intake with schema validation
 and manual-form fallback, top-3 model comparison per line, and start
 customer-conversation outreach.
+
+## Day 3 — 2026-12-14
+
+**Hours worked:** 1 (placeholder — Boyd to replace with real hours)
+
+**Shipped today:** Plain-English LLM intake, the required AI feature.
+A text box sends the user's description to a server route
+(`src/app/api/intake/route.ts`, key from server env only) that calls an
+OpenAI-compatible model at temperature 0 with JSON output, then
+validates the payload against a strict schema in `src/lib/intake.ts`
+(catalog model ids only, exact enums, bounded numbers). Extracted lines
+are shown for review before applying, guessed fields are marked
+"inferred" and stay marked in the form until edited. Every failure —
+no key, timeout, invalid JSON, empty extraction, rate limit
+(10/IP/hour), daily spend cap ($5 hard ceiling, $0.02 reserved per
+call) — falls back to the manual form with a clear message; the tool
+works fully with AI off. Also shipped the top-3 model comparison per
+line (current model always included, price + tier + one-line
+trade-off). Tests grew 25 to 31, including intake validation fixtures
+for the clear/inferred/fallback test inputs. PROMPTS.md now carries the
+full prompt, schema, rationale and honest failure notes.
+
+**Learned:** The trust-critical part of LLM intake is not extraction
+accuracy, it is marking what was guessed and refusing to invent a
+workload for vague text — an explicit empty-lines escape hatch plus
+strict schema rejection beats a cleverer prompt. Keeping the prompt in
+code as a single source of truth and copying it into PROMPTS.md avoids
+doc/code drift.
+
+**Stuck on:** No live LLM key in the build environment, so the model
+call is verified by contract tests and the no-key fallback smoke test,
+not a live completion; first live check is at deploy. Customer
+conversations still pending replies from community/YouTube outreach.
+
+**Tomorrow:** Day 4 — lead capture with real backend + transactional
+email, abuse protection on the lead form, and chase the 3 customer
+conversations (target completion Day 4).

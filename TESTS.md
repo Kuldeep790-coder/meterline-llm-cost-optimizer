@@ -3,7 +3,7 @@
 Run with `npm test` (Vitest). CI runs lint, type-check, tests and build
 on every push to `main`.
 
-## Current tests — 25 tests (Day 2)
+## Current tests — 31 tests (Day 3)
 
 ### `src/lib/cost.test.ts` (12 tests)
 
@@ -40,7 +40,17 @@ on every push to `main`.
 | Haiku 5x repricing over 100k tokens | Provider edge case |
 | aggregation + annualising + low-savings flag | Summary + honest <$50 message |
 
-## Planned (Day 3)
+### `src/lib/intake.test.ts` (6 tests, Day 3)
 
-- ≥2 tests validating LLM intake output against the schema (valid
-  payload passes; malformed/missing fields rejected with fallback).
+| Test | Covers |
+|---|---|
+| accepts the clear-case payload | Test input 1 fixture: stated values extracted, schema passes |
+| keeps inferred marking for the guess-heavy case | Test input 2 fixture: guessed fields marked, unknown markers dropped |
+| rejects empty extraction → manual fallback | Test input 3 fixture: vague text, `{"lines":[]}` rejected with fallback message |
+| rejects invalid JSON and markdown-wrapped junk | Non-JSON prose rejected; code-fenced valid JSON tolerated |
+| rejects invented models / provider mismatch / absurd numbers | Hallucinated model id, wrong provider, negative requests, share >100, unknown task |
+| top-3 options sorted, always include current | Day 3 comparison: cost order, current baseline, trade-off text |
+
+## Planned (Day 4)
+
+- Lead-capture validation + rate-limit tests.
