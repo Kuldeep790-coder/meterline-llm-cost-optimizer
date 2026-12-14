@@ -73,7 +73,7 @@ customer-conversation outreach.
 
 ## Day 3 — 2026-12-14
 
-**Hours worked:** 1 (placeholder — Boyd to replace with real hours)
+**Hours worked:** 2
 
 **Shipped today:** Plain-English LLM intake, the required AI feature.
 A text box sends the user's description to a server route
