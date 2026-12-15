@@ -3,7 +3,7 @@
 Run with `npm test` (Vitest). CI runs lint, type-check, tests and build
 on every push to `main`.
 
-## Current tests — 31 tests (Day 3)
+## Current tests — 39 tests (Day 4)
 
 ### `src/lib/cost.test.ts` (12 tests)
 
@@ -51,6 +51,20 @@ on every push to `main`.
 | rejects invented models / provider mismatch / absurd numbers | Hallucinated model id, wrong provider, negative requests, share >100, unknown task |
 | top-3 options sorted, always include current | Day 3 comparison: cost order, current baseline, trade-off text |
 
-## Planned (Day 4)
+### `src/lib/leads.test.ts` (5 tests, Day 4)
 
-- Lead-capture validation + rate-limit tests.
+| Test | Covers |
+|---|---|
+| accepts a valid lead and normalises email | Trim/lowercase, spend band + intent kept |
+| rejects invalid emails and unknown spend bands | Format, band enum, length bounds |
+| rejects honeypot-filled bot submissions | Bot autofill trap |
+| defaults unknown intent to save-report | Intent enum safety |
+| rate limiter allows limit then blocks | 5/IP/window, other IPs unaffected, window recovery |
+
+### `src/lib/report.test.ts` (3 tests, Day 4)
+
+| Test | Covers |
+|---|---|
+| round-trips workload lines | Encode/decode + URL-safe path |
+| strips PII and internal ids | Email/company/id never in public link |
+| rejects tampered or garbage data | Invented model / invalid payload rejected |

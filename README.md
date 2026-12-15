@@ -9,14 +9,16 @@ cheaper models still meet your quality requirement, and what prompt
 caching, batch pricing, routing and Meterline committed capacity would
 save. No login; email is asked only after you see results.
 
-> **Build status (Day 3 of 6, 2026-12-14):** landing page, multi-line
+> **Build status (Day 4 of 6, 2026-12-15):** landing page, multi-line
 > workload form with localStorage persistence, verified model catalog
 > across six providers, a deterministic savings engine (downgrade,
 > caching, batch, routing, Meterline 20%, no double-counting),
 > plain-English AI intake with schema validation, inferred-field
-> marking and manual-form fallback, and a top-3 model comparison per
-> line. Lead capture and shareable reports land over Days 4–5.
-> See BUILD_LOG.md.
+> marking and manual-form fallback, top-3 model comparison per line,
+> lead capture after results (Supabase storage + Brevo/Resend email
+> when configured, honest not-configured fallback otherwise), and
+> shareable public report URLs with dynamic OG images. Deploy is the
+> Day 5 target. See BUILD_LOG.md.
 
 ## Quick start
 
@@ -43,6 +45,51 @@ plain-English intake reads server-side `LLM_API_KEY` (plus
 `.env.example`. Without a key, intake shows a clear message and the
 manual form works as normal. Never commit real secrets; `.env.local`
 is gitignored.
+
+## Lead capture accounts (owner setup, Day 4)
+
+Lead storage/email need free accounts that only the project owner can
+create. Never share passwords or OTPs with anyone; paste keys only
+into `.env.local` (local) or the Vercel env settings (production).
+
+### 1. Supabase (lead storage)
+1. Create a free project at supabase.com.
+2. Open SQL Editor and run:
+
+```sql
+create table public.leads (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  email text not null,
+  company text,
+  role text,
+  spend_band text,
+  intent text not null default 'save-report',
+  report_data text not null,
+  monthly_saving_usd numeric
+);
+alter table public.leads enable row level security;
+-- No public policies: only the server-side service-role key can read/write.
+```
+
+3. In Project Settings -> API, copy the Project URL into
+   `SUPABASE_URL` and the `service_role` key into
+   `SUPABASE_SERVICE_ROLE_KEY`. The service-role key is a secret:
+   server env only, never `NEXT_PUBLIC_`, never committed.
+
+### 2. Email (Brevo preferred, Resend fallback)
+- Brevo: create a free account at brevo.com, verify a sender email,
+  create an API key, set `BREVO_API_KEY` + `BREVO_SENDER_EMAIL`.
+  New accounts may need Brevo approval before sending.
+- Resend: create a free account at resend.com, set `RESEND_API_KEY`.
+  Without a verified domain Resend can only email the account owner,
+  so it is a fallback/test path, not production lead email.
+
+### Honest fallback
+If none of these are configured, `POST /api/leads` returns
+`stored: false, emailed: false` with a clear message and the working
+shareable report link. It never claims a lead was saved or emailed
+when it was not.
 
 ## Deploy
 

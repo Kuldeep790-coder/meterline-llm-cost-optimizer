@@ -13,7 +13,7 @@
 - Tailwind for fast, consistent styling without a prebuilt dashboard
   template (explicitly disallowed).
 
-## System diagram (Day 3 state, planned pieces marked)
+## System diagram (Day 4 state)
 
 ```mermaid
 flowchart LR
@@ -24,8 +24,10 @@ flowchart LR
   Catalog["Model catalog (src/lib/models.ts)"] --> Engine
   Engine --> Summary["Current-spend summary"]
   Form -->|"plain-English intake"| LLM["LLM via server route (schema-validated, Day 3)"]
-  Summary -.->|"Day 4-5"| Leads[("Postgres/Supabase + Resend email")]
-  Summary -.->|"Day 5"| Share["Public report URL + OG image"]
+  Summary --> LeadForm["Lead capture after results (Day 4)"]
+  LeadForm --> Leads[("Supabase leads table (env-configured)")]
+  LeadForm --> Email["Brevo/Resend report email (env-configured)"]
+  Summary --> Share["Public /r/[data] report + dynamic OG image (Day 4)"]
 ```
 
 ## Data flow
@@ -46,6 +48,15 @@ flowchart LR
 6. Top-3 model comparison per line is deterministic (`topModelOptions`
    in `src/lib/optimizer.ts`): current model plus cheapest alternatives
    meeting the quality floor.
+7. Lead capture (Day 4) appears only after results. `POST /api/leads`
+   validates strictly, rate-limits 5/IP/hour, checks a honeypot, then
+   stores in Supabase and emails via Brevo/Resend when env vars are
+   configured; otherwise it honestly reports not-configured and still
+   returns the shareable link.
+8. Shareable reports encode workload lines only as base64url JSON in
+   `/r/[data]`; email/company never enter the URL, decoding
+   re-validates against the catalog schema, and a dynamic OG image
+   shows the savings figure.
 
 ## LLM cost/latency bounds (shipped Day 3)
 

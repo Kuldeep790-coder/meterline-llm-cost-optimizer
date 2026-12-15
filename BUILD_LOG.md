@@ -107,3 +107,41 @@ conversations still pending replies from community/YouTube outreach.
 **Tomorrow:** Day 4 — lead capture with real backend + transactional
 email, abuse protection on the lead form, and chase the 3 customer
 conversations (target completion Day 4).
+
+## Day 4 — 2026-12-15
+
+**Hours worked:** 1 (placeholder — Boyd to replace with real hours)
+
+**Shipped today:** Lead capture (feature 5), shown only after results:
+email required, optional company/role/monthly spend band, with a
+prominent Meterline call CTA above $1,000/month savings and an honest
+price-drop-alert variant under $50/month. `POST /api/leads` validates
+strictly (email format, bounded lengths, spend-band enum, honeypot),
+rate-limits to 5 submissions/IP/hour with an 8 KB payload cap, stores
+leads in Supabase via env-configured REST (service-role key server-only,
+table SQL in README), and emails the report link via Brevo (preferred)
+or Resend when keys are configured. Shareable report groundwork
+(feature 6): `/r/[data]` public page encoding workload lines only —
+email/company are never in the URL, decoding re-validates against the
+catalog schema — plus a dynamic Open Graph image showing the savings
+figure and Twitter card tags. Tests grew 31 to 39 (lead validation,
+honeypot, rate limiter, report round-trip, PII stripping, tamper
+rejection).
+
+**Learned:** Resend without a verified domain can only email the
+account owner, so it cannot be the production lead email on a free
+tier; Brevo's free tier can email others from a verified sender but
+new accounts need approval. The code therefore supports both behind
+env vars, Brevo first, and documents the limitation instead of
+pretending email works out of the box.
+
+**Stuck on:** No Supabase/Brevo/Resend accounts exist yet — Boyd must
+create them himself (step-by-step in README; no password/OTP sharing).
+Until then the lead route honestly reports stored:false/emailed:false
+and returns the working shareable link rather than faking success.
+Customer conversations still pending replies from community/YouTube
+outreach.
+
+**Tomorrow:** Day 5 — deploy to Vercel, connect Supabase + email env
+vars, verify live intake/lead/report flows end to end, Lighthouse
+check, and chase customer conversations.
