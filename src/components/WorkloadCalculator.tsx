@@ -20,6 +20,7 @@ import {
   type WorkloadLine,
 } from "@/lib/cost";
 import { optimiseWorkload, topModelOptions } from "@/lib/optimizer";
+import LeadCapture from "./LeadCapture";
 import type { IntakeField, IntakeLine } from "@/lib/intake";
 import {
   getModelsForProvider,
@@ -218,6 +219,7 @@ export default function WorkloadCalculator() {
   }
 
   return (
+    <>
     <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
       <section aria-labelledby="workload-heading">
         <h2 id="workload-heading" className="text-2xl font-bold text-slate-900">
@@ -636,13 +638,13 @@ export default function WorkloadCalculator() {
             <p className="mt-2 text-sm text-teal-100">
               Honestly, under $50/month of savings is not worth a migration.
               Your setup is already fairly efficient — join the price-drop
-              alert list instead (coming later this week).
+              alert list below instead.
             </p>
           ) : optimisation.monthlySaving > 1000 ? (
             <p className="mt-2 text-sm text-teal-100">
               Savings over $1,000/month: Meterline committed capacity is the
-              fastest way to capture them — book a call (coming later this
-              week).
+              fastest way to capture them — leave your email below to book
+              a call.
             </p>
           ) : null}
         </div>
@@ -704,11 +706,12 @@ export default function WorkloadCalculator() {
           </p>
         )}
         <p className="mt-6 border-t border-white/15 pt-4 text-sm text-teal-100">
-          Day 3: savings engine + plain-English AI intake + top-3 model
-          comparison are live. Shareable report URL and email capture land
-          over the next days of the build.
+          Day 4: email capture and shareable report links are live below —
+          email is asked only after you have seen your savings.
         </p>
       </aside>
     </div>
+    <LeadCapture lines={lines} monthlySaving={optimisation.monthlySaving} />
+    </>
   );
 }
