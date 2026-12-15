@@ -110,7 +110,7 @@ conversations (target completion Day 4).
 
 ## Day 4 — 2026-12-15
 
-**Hours worked:** 1 (placeholder — Boyd to replace with real hours)
+**Hours worked:** 2
 
 **Shipped today:** Lead capture (feature 5), shown only after results:
 email required, optional company/role/monthly spend band, with a
